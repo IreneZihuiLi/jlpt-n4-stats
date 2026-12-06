@@ -99,6 +99,43 @@ quiz = load_quiz()
 if quiz:
     data["_quiz"] = quiz
     TABS.insert(0, {"id": "renshuu", "label": "小练习", "kind": "quiz"})
+
+# ---------- optional flashcard section: cards_src.txt (the user's own 真题错题 notes) ----------
+CARD_CATS = [("juju", "授受动词"), ("bunpo", "语法句型"), ("hyogen", "请求・寒暄"), ("doshi", "动词"),
+             ("keiyo", "形容词・副词"), ("meishi", "名词"), ("taihi", "易混对比")]
+CARD_NOTES = [
+    "卡片内容来自手写的真题错题笔记，按语法点和单词拆成一张一张。动词补上了一类／二类／三类。",
+    "以下几处和笔记原文不同，是整理时改正的：",
+    "「貸してもいいですか」「借りてあげる」两句的动词写反了。向别人借是「借りてもいいですか」，借给别人是「貸してあげる」。",
+    "「非常に」读 ひじょうに，笔记里写成了 びしょうに。",
+    "「盗む」是“偷”，“被偷”是「盗まれる」。",
+    "「そうじとちゅうで」补上了「の」：名词后面是「〜のとちゅうで」。",
+    "「噛む」的て形是「かんで」。",
+]
+def load_cards():
+    if not os.path.exists("cards_src.txt"):
+        return None
+    import hashlib
+    labels = dict(CARD_CATS)
+    items, seen = [], set()
+    for line in open("cards_src.txt", encoding="utf-8"):
+        line = line.rstrip("\n")
+        if not line.strip() or line.startswith("#"):
+            continue
+        c, f, r, m, n, src = line.split("|")
+        cid = hashlib.md5(f.encode("utf-8")).hexdigest()[:8]
+        assert c in labels and f and m and cid not in seen, line
+        seen.add(cid)
+        items.append({"id": cid, "c": c, "f": f, "r": r, "m": m, "n": n.replace("⏎", "\n"), "s": src})
+    cats = [{"id": k, "label": v, "n": sum(1 for it in items if it["c"] == k)} for k, v in CARD_CATS]
+    cats = [c for c in cats if c["n"]]
+    print(f"cards: {len(items)} items; cats:", [(c['label'], c['n']) for c in cats])
+    return {"intro": f"根据手写的真题错题笔记整理，共 {len(items)} 张。翻卡时点卡片看背面，再选「记住了」或「还不熟」。",
+            "cats": cats, "items": items, "notes": CARD_NOTES}
+cards = load_cards()
+if cards:
+    data["_cards"] = cards
+    TABS.insert(1 if quiz else 0, {"id": "seiri", "label": "错题整理", "kind": "cards"})
 print(f"{lv}: 笔试 {bishi_n} 场, 听力 {choukai_n} 场, 旧题 {kyuu_n} 场")
 
 payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -249,6 +286,28 @@ tr:last-child td{border-bottom:0}
 .qz-score b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
 .qz-score span{color:var(--muted)}
 .qz-actions{display:flex;flex-direction:column;gap:8px}
+.fc{display:flex;flex-direction:column;gap:12px}
+.fc-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:270px;width:100%;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 18px;color:inherit;font:inherit;cursor:pointer}
+.fc-card:focus-visible,.fc-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fc-card.back{align-items:stretch;text-align:left;justify-content:flex-start;gap:10px}
+.fc-card > span{display:block;min-width:0}
+.fc-front{font-family:var(--font-jp);font-size:30px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.fc-front.long{font-size:21px}
+.fc-hint{font-size:12px;color:var(--muted)}
+.fc-q{font-family:var(--font-jp);font-size:17px;font-weight:600;color:var(--muted);overflow-wrap:anywhere;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.fc-r{font-family:var(--font-jp);font-size:20px;color:var(--accent);font-weight:600;overflow-wrap:anywhere}
+.fc-m{font-family:var(--font-zh);font-size:19px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.fc-n{display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.fc-card .fc-n{display:flex}
+.fc-n > span{display:block}
+.fc-actions{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px}
+.fc-btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:15px;border-radius:12px;padding:13px 12px;cursor:pointer}
+.fc-btn.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);font-weight:700}
+.fc-btn.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad);font-weight:700}
+.fc-btn.sm{font-size:13px;padding:8px 12px;align-self:flex-start}
+.fc-btn:disabled{opacity:.4;cursor:default}
+.jp.sm{font-size:18px}
+.tag.hard{color:var(--bad);background:var(--bad-soft)}
 .fab{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.14);font-size:18px;cursor:pointer;z-index:8}
 @media (prefers-reduced-motion:no-preference){.card-body{animation:fade .16s ease}@keyframes fade{from{opacity:0}to{opacity:1}}}
 </style>
@@ -284,7 +343,7 @@ var LEVEL = '__LEVEL__';
 var POS_ORDER = ['名词','动词','形容词','形容动词','副词','时间','疑问词','表达','词汇'];
 var CHUNK = 400;
 
-var state = { tab: (TABS.filter(function(t){ return t.kind!=='quiz'; })[0] || TABS[0]).id, q: '', f: {} };
+var state = { tab: (TABS.filter(function(t){ return t.kind!=='quiz' && t.kind!=='cards'; })[0] || TABS[0]).id, q: '', f: {} };
 TABS.forEach(function(t){ state.f[t.id] = {pos:'全部', min:0, sort:'freq', year:'全部', point:'全部'}; });
 
 var $ = function(id){ return document.getElementById(id); };
@@ -309,7 +368,7 @@ function segs(n, max){
 function freqBox(n, max, extra){ return '<div class="freq" title="出现过的考试场次">'+segs(+n,max)+'<span class="n">'+esc(n)+'<small>/'+max+'场'+(extra?' · '+esc(extra):'')+'</small></span></div>'; }
 function row(k, inner){ return inner ? '<div class="row"><span class="k">'+k+'</span>'+inner+'</div>' : ''; }
 function tabById(id){ for(var i=0;i<TABS.length;i++) if(TABS[i].id===id) return TABS[i]; return null; }
-function rowsOf(t){ return t.sheet ? DATA[t.sheet].rows : []; }
+function rowsOf(t){ return t.kind==='cards' ? ((DATA._cards||{}).items||[]) : (t.sheet ? DATA[t.sheet].rows : []); }
 
 function matchesQ(r, q){
   if(!q) return true;
@@ -494,6 +553,7 @@ function renderInfo(){
     + sc.headers.map(function(x){ return '<th>'+esc(x)+'</th>'; }).join('') + '</tr></thead><tbody>'
     + sc.rows.map(function(r){ return '<tr>'+sc.headers.map(function(k,i){ return '<td>'+esc(i===0?fmtYM(r[k]):r[k])+'</td>'; }).join('')+'</tr>'; }).join('')
     + '</tbody></table></div>';
+  if(CARDS) h += '<h2>错题整理卡片</h2><div class="kv">' + CARDS.notes.map(function(x){ return '<div class="it"><span class="zh">'+esc(x)+'</span></div>'; }).join('') + '</div>';
   if(QUIZ) h += '<h2>小练习题库</h2><div class="kv">' + QUIZ.notes.map(function(x){ return '<div class="it"><span class="zh">'+esc(x)+'</span></div>'; }).join('') + '</div>';
   if(ly) h += '<h2>材料来源</h2><p class="lead">'+esc(ly.subtitle)+'</p><div class="srcs">'
     + ly.rows.map(function(r){ return '<div class="it"><span class="ym">'+esc(fmtYM(r['考试年月']))+'</span><span class="u">'+esc(r['用途'])+'</span><span class="f">'+esc(r['文件名'])+(r['页码范围']!=null?' · 第 '+esc(r['页码范围'])+' 页':'')+'</span><span class="d zh">'+esc(r['计数说明'])+'</span></div>'; }).join('')
@@ -625,10 +685,131 @@ function quizClick(e){
   }
 }
 
+/* ---------- flashcards (错题整理) ---------- */
+var CARDS = DATA._cards || null;
+var KEY_HARD = 'jlpt-'+LEVEL+'-cards-hard';
+var fc = { cat:'all', scope:'all', mode:'flip', shuffled:false, deck:null, sig:'', i:0, flipped:false, res:{} };
+function fcCatLabel(id){ for(var i=0;i<CARDS.cats.length;i++) if(CARDS.cats[i].id===id) return CARDS.cats[i].label; return ''; }
+function fcFiltered(){
+  var hard = lsGet(KEY_HARD, {}), q = state.q.trim().toLowerCase();
+  return CARDS.items.filter(function(x){
+    if(fc.cat!=='all' && x.c!==fc.cat) return false;
+    if(fc.scope==='hard' && !hard[x.id]) return false;
+    if(q && (x.f+'\n'+x.r+'\n'+x.m+'\n'+x.n).toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+}
+function fcEnsureDeck(force){
+  var sig = fc.cat+'|'+fc.scope+'|'+state.q.trim().toLowerCase()+'|'+fc.shuffled;
+  if(force || !fc.deck || sig!==fc.sig){
+    var d = fcFiltered().slice(); if(fc.shuffled) shuffle(d);
+    fc.deck = d; fc.sig = sig; fc.i = 0; fc.flipped = false; fc.res = {};
+  }
+}
+function fcNoteHtml(n){ return n ? '<span class="fc-n">'+String(n).split('\n').map(function(l){ return '<span>'+hl(l)+'</span>'; }).join('')+'</span>' : ''; }
+function fcFiltersHtml(){
+  var hardSet = lsGet(KEY_HARD, {}), hardN = CARDS.items.filter(function(x){ return hardSet[x.id]; }).length;
+  return chipsRow('分类', chip('全部', fc.cat==='all', 'data-fcat="all"', CARDS.items.length) + CARDS.cats.map(function(c){ return chip(c.label, fc.cat===c.id, 'data-fcat="'+c.id+'"', c.n); }).join(''))
+    + chipsRow('范围', chip('全部', fc.scope==='all', 'data-fscope="all"') + chip('还不熟', fc.scope==='hard', 'data-fscope="hard"', hardN))
+    + chipsRow('方式', chip('翻卡', fc.mode==='flip', 'data-fmode="flip"') + chip('列表', fc.mode==='list', 'data-fmode="list"'))
+    + '<div class="note"><span>'+esc(CARDS.intro)+'</span></div>';
+}
+function fcFlipHtml(){
+  var d = fc.deck, n = d.length, hard = lsGet(KEY_HARD, {});
+  if(!n) return '<div class="empty">'+(fc.scope==='hard' && !state.q.trim() ? '还没有标为「还不熟」的卡片。' : '这个范围里没有卡片，换个分类或清空搜索试试。')+'</div>';
+  if(fc.i >= n){
+    var okN = 0, badN = 0; for(var k in fc.res){ if(fc.res[k]==='ok') okN++; else badN++; }
+    var hardAll = CARDS.items.filter(function(x){ return hard[x.id]; }).length;
+    return '<div class="qz"><div class="qz-card"><h2>这一轮看完了</h2>'
+      + '<div class="qz-score"><b>'+okN+'</b><span>张记住了，'+badN+' 张还不熟</span></div>'
+      + '<div class="qz-actions"><button class="qz-go" type="button" data-fagain>再来一轮</button>'
+      + (hardAll && fc.scope!=='hard' ? '<button class="qz-go ghost" type="button" data-fonlyhard>只看还不熟的 '+hardAll+' 张</button>' : '')
+      + '</div></div></div>';
+  }
+  var x = d[fc.i];
+  var face = fc.flipped
+    ? '<span class="fc-q" lang="ja">'+esc(x.f)+'</span>'
+      + (x.r ? '<span class="fc-r" lang="ja">'+esc(x.r)+'</span>' : '')
+      + '<span class="fc-m">'+esc(x.m)+'</span>'
+      + fcNoteHtml(x.n)
+      + (x.s ? '<span class="src">笔记 '+esc(x.s)+'</span>' : '')
+    : '<span><span class="tag'+(hard[x.id]?' hard':'')+'">'+esc(fcCatLabel(x.c))+(hard[x.id]?' · 还不熟':'')+'</span></span>'
+      + '<span class="fc-front'+(x.f.length>12?' long':'')+'" lang="ja">'+esc(x.f)+'</span>'
+      + '<span class="fc-hint">点一下看背面</span>';
+  return '<div class="fc">'
+    + '<div class="qz-top"><span>第 '+(fc.i+1)+' / '+n+' 张</span><button type="button" data-fshuffle>'+(fc.shuffled?'恢复原顺序':'打乱顺序')+'</button></div>'
+    + '<span class="track qz-prog" aria-hidden="true"><i style="width:'+(fc.i/n*100).toFixed(1)+'%"></i></span>'
+    + '<button class="fc-card'+(fc.flipped?' back':'')+'" type="button" data-fflip aria-label="翻面">'+face+'</button>'
+    + '<div class="fc-actions"><button class="fc-btn" type="button" data-fprev'+(fc.i?'':' disabled')+'>上一张</button>'
+    + '<button class="fc-btn bad" type="button" data-fmark="hard">还不熟</button>'
+    + '<button class="fc-btn ok" type="button" data-fmark="ok">记住了</button></div>'
+    + '</div>';
+}
+function fcListCard(x, hard){
+  var head = '<div class="hw">'+(x.r ? '<span class="yomi">'+hl(x.r)+'</span>' : '')+'<span class="jp'+(x.f.length>12?' sm':'')+'" lang="ja">'+hl(x.f)+'</span></div><div></div>'
+    + '<div class="meta"><span class="zh">'+hl(x.m)+'</span><span class="tag">'+esc(fcCatLabel(x.c))+'</span>'+(hard[x.id]?'<span class="tag hard">还不熟</span>':'')+'</div>';
+  var body = (x.n ? row('补充', fcNoteHtml(x.n)) : '')
+    + (x.s ? row('来源', '<span class="src">笔记 '+esc(x.s)+'</span>') : '')
+    + '<button class="fc-btn sm" type="button" data-ftoggle="'+x.id+'">'+(hard[x.id] ? '移出「还不熟」' : '标为「还不熟」')+'</button>';
+  return cardOpen(head, body);
+}
+function renderCards(){
+  elFilters.innerHTML = fcFiltersHtml();
+  if(fc.mode==='list'){
+    var rows = fcFiltered(), hard = lsGet(KEY_HARD, {});
+    elBar.innerHTML = '<span>'+(rows.length===CARDS.items.length ? '共 '+rows.length+' 张' : '显示 '+rows.length+' / '+CARDS.items.length+' 张')+'</span>'
+      + (rows.length ? '<span><button type="button" data-expand="1">全部展开</button><button type="button" data-expand="0">收起</button></span>' : '');
+    elList.innerHTML = rows.length ? rows.map(function(x){ return fcListCard(x, hard); }).join('')
+      : '<div class="empty">这个范围里没有卡片，换个分类或清空搜索试试。</div>';
+    return;
+  }
+  elBar.innerHTML = '';
+  fcEnsureDeck(false);
+  elList.innerHTML = fcFlipHtml();
+}
+function cardsFilterClick(b){
+  var d = b.dataset;
+  if(d.fcat!=null) fc.cat = d.fcat;
+  if(d.fscope!=null) fc.scope = d.fscope;
+  if(d.fmode!=null) fc.mode = d.fmode;
+  renderCards();
+}
+function cardsClick(e){
+  var b = e.target.closest('button'); if(!b) return;
+  var d = b.dataset, hard;
+  if(d.fflip!=null){ fc.flipped = !fc.flipped; }
+  else if(d.fmark!=null){
+    var x = fc.deck[fc.i]; if(!x) return;
+    hard = lsGet(KEY_HARD, {});
+    if(d.fmark==='hard') hard[x.id] = 1; else delete hard[x.id];
+    lsSet(KEY_HARD, hard); fc.res[x.id] = d.fmark; fc.i++; fc.flipped = false;
+  }
+  else if(d.fprev!=null){ if(fc.i>0){ fc.i--; fc.flipped = false; } }
+  else if(d.fshuffle!=null){ fc.shuffled = !fc.shuffled; fcEnsureDeck(true); }
+  else if(d.fagain!=null){ fcEnsureDeck(true); }
+  else if(d.fonlyhard!=null){ fc.scope = 'hard'; }
+  else if(d.ftoggle!=null){
+    hard = lsGet(KEY_HARD, {});
+    if(hard[d.ftoggle]) delete hard[d.ftoggle]; else hard[d.ftoggle] = 1;
+    lsSet(KEY_HARD, hard);
+    var art = b.closest('.card'), open = art && art.querySelector('.card-head').getAttribute('aria-expanded')==='true';
+    var id = d.ftoggle, y = window.scrollY; renderCards();
+    if(open){ var nb = elList.querySelector('[data-ftoggle="'+id+'"]'); if(nb){ var hd = nb.closest('.card').querySelector('.card-head'); hd.setAttribute('aria-expanded','true'); hd.nextElementSibling.hidden = false; } }
+    window.scrollTo(0, y); return;
+  }
+  else if(b.classList.contains('card-head')){
+    var isOpen = b.getAttribute('aria-expanded')==='true';
+    b.setAttribute('aria-expanded', String(!isOpen)); b.nextElementSibling.hidden = isOpen; return;
+  }
+  else return;
+  renderCards();
+}
+
 function render(){
   var t = tabById(state.tab) || TABS[0];
   renderTabs();
   if(t.kind==='quiz'){ renderQuiz(); return; }
+  if(t.kind==='cards'){ renderCards(); return; }
   renderFilters(t); renderList(t);
 }
 
@@ -651,6 +832,7 @@ window.addEventListener('hashchange', function(){
 });
 elFilters.addEventListener('click', function(e){
   var b = e.target.closest('.chip'); if(!b) return;
+  if((tabById(state.tab)||{}).kind==='cards'){ cardsFilterClick(b); return; }
   var st = state.f[state.tab], d = b.dataset;
   if(d.pos!=null) st.pos = d.pos;
   if(d.min!=null) st.min = +d.min;
@@ -661,6 +843,7 @@ elFilters.addEventListener('click', function(e){
 });
 elList.addEventListener('click', function(e){
   if((tabById(state.tab)||{}).kind==='quiz'){ quizClick(e); return; }
+  if((tabById(state.tab)||{}).kind==='cards'){ cardsClick(e); return; }
   var g = e.target.closest('[data-goto]'); if(g){ goTab(g.dataset.goto); return; }
   if(e.target.closest('[data-more]')){ appendChunk(); return; }
   var b = e.target.closest('.card-head'); if(!b) return;
